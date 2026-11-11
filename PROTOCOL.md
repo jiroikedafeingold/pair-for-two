@@ -122,6 +122,7 @@ Every message is a JSON object with a `"t"` discriminator:
 | `setScoringMode` | `mode` Int |
 | `quitGame` | — |
 | `requestWiFiAwarePairing` | — ; iOS↔iOS only: asks the host to show the system Wi-Fi Aware pairing sheet while the guest shows its own. Peers that don't support it ignore it |
+| `wiFiAwarePairingEnded` | `paired` (bool); guest → host, iOS↔iOS only: the guest's pairing sheet has closed, so the host closes its own. Peers that don't support it ignore it |
 
 A message with no fields is still a full object: `{"t":"intentGo"}`.
 

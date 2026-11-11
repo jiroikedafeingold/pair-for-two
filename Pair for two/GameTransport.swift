@@ -29,6 +29,11 @@ nonisolated enum GameMessage: Codable, Sendable {
     /// Wi-Fi Aware: "put up the system pairing sheet, I'm putting up mine". Builds that predate it
     /// can't decode it and drop it, which is the right answer. See `GameViewModel.considerWiFiAwarePairing`.
     case requestWiFiAwarePairing
+    /// Guest → host, once the guest's pairing sheet has closed: whether a pairing came of it. The
+    /// host's own sheet can't always tell — re-pairing two phones that were paired before doesn't add
+    /// to its paired-device list — so this is what takes it down. Older builds drop it, and their
+    /// sheet closes as it always did.
+    case wiFiAwarePairingEnded(paired: Bool)
 }
 
 // MARK: - Transport events

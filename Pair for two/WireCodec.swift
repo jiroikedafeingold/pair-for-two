@@ -140,6 +140,8 @@ nonisolated enum WireCodec {
             return ["t": "quitGame"]
         case .requestWiFiAwarePairing:
             return ["t": "requestWiFiAwarePairing"]
+        case let .wiFiAwarePairingEnded(paired):
+            return ["t": "wiFiAwarePairingEnded", "paired": paired]
         }
     }
 
@@ -200,6 +202,9 @@ nonisolated enum WireCodec {
             return .quitGame
         case "requestWiFiAwarePairing":
             return .requestWiFiAwarePairing
+        case "wiFiAwarePairingEnded":
+            guard let paired = o["paired"] as? Bool else { return nil }
+            return .wiFiAwarePairingEnded(paired: paired)
         default:
             return nil   // unknown message from a newer peer — ignore rather than crash
         }

@@ -15,8 +15,9 @@ import DeviceDiscoveryUI
 enum WiFiAwarePairingSheet {
 
     /// Presents the sheet for `role` over whatever is on screen and waits for it to be done.
-    /// Returns true if a device was paired.
-    static func present(_ role: WiFiAwarePairingRole) async -> Bool {
+    /// Returns true if a device was paired. `peerEnded` is the other phone's word that its side is
+    /// over (and whether it paired); the host's sheet comes down on it.
+    static func present(_ role: WiFiAwarePairingRole, peerEnded: @escaping () -> Bool? = { nil }) async -> Bool {
         guard let presenter = topViewController(),
               let publishable = WAPublishableService.pairForTwo,
               let subscribable = WASubscribableService.pairForTwo else { return false }
@@ -47,18 +48,23 @@ enum WiFiAwarePairingSheet {
                 listenerProvider: .wifiAware(.connecting(to: publishable, from: .userSpecifiedDevices)),
                 access: .default)
             presenter.present(pairing, animated: true)
-            return await waitForPairing(while: pairing)
+            return await waitForPairing(while: pairing, peerEnded: peerEnded)
         }
     }
 
-    /// Resolves true once the paired-device list grows, false once the sheet has gone away.
-    private static func waitForPairing(while sheet: UIViewController) async -> Bool {
+    /// Resolves true once the paired-device list grows, false once the sheet has gone away — or, as
+    /// soon as the other phone says its side is over, with what it says. That last one matters: two
+    /// phones that were paired before re-pair without the list growing, and the sheet sat over the
+    /// game until someone closed it by hand.
+    private static func waitForPairing(while sheet: UIViewController,
+                                       peerEnded: () -> Bool?) async -> Bool {
         let before = (try? await WAPairedDevice.allDevices.current())?.count ?? 0
         while true {
             try? await Task.sleep(for: .milliseconds(500))
-            if let now = (try? await WAPairedDevice.allDevices.current())?.count, now > before {
+            let grew = ((try? await WAPairedDevice.allDevices.current())?.count ?? 0) > before
+            if grew || peerEnded() != nil {
                 if sheet.presentingViewController != nil { sheet.dismiss(animated: true) }
-                return true
+                return grew || peerEnded() == true
             }
             if sheet.presentingViewController == nil, !sheet.isBeingPresented { return false }
         }

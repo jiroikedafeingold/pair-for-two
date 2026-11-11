@@ -125,6 +125,9 @@ final class GameViewModel {
     /// reports back through `wiFiAwarePairingFinished`.
     private(set) var wiFiAwarePairing: WiFiAwarePairingRole?
     private var wiFiAwarePairingConsidered = false
+    /// Host only: set once the guest reports its side of the pairing over, and whether it paired.
+    /// The host's sheet watches it (see `WiFiAwarePairingSheet`). Nil while it hasn't heard.
+    private(set) var peerEndedWiFiAwarePairing: Bool?
 
     private static var wiFiAwareAvailable: Bool {
         if #available(iOS 26, *) { return WiFiAwareTransport.isSupported }
@@ -479,6 +482,8 @@ final class GameViewModel {
                 }
             case .requestWiFiAwarePairing:
                 offerWiFiAwarePairing()
+            case .wiFiAwarePairingEnded(let paired):
+                peerEndedWiFiAwarePairing = paired
             default:
                 hostApply(message, from: fixedPlayer.opponent)   // the peer is the other player
                 refreshAndBroadcast()
@@ -529,12 +534,17 @@ final class GameViewModel {
         guard isHost, wiFiAwarePairing == nil, Self.wiFiAwareAvailable,
               !UserDefaults.standard.bool(forKey: Self.declinedPairingKey(with: snapshot.opponentName))
         else { return }
+        peerEndedWiFiAwarePairing = nil
         wiFiAwarePairing = .advertise
     }
 
     /// The screen has taken the pairing sheet down. A sheet that produced no pairing counts as a
     /// decline for this opponent.
     func wiFiAwarePairingFinished(paired: Bool) {
+        // The guest tells the host its side is over, so the host's sheet comes down with it.
+        if wiFiAwarePairing == .pick {
+            Task { await transport.send(.wiFiAwarePairingEnded(paired: paired)) }
+        }
         wiFiAwarePairing = nil
         if !paired {
             UserDefaults.standard.set(true, forKey: Self.declinedPairingKey(with: snapshot.opponentName))
@@ -1079,7 +1089,7 @@ final class GameViewModel {
             s.colorIDs[player] = colorID
         case .setScoringMode(let raw):
             s.scoringMode = ScoringMode(rawValue: raw) ?? s.scoringMode
-        case .hello, .assignSeat, .snapshot, .quitGame, .requestWiFiAwarePairing:
+        case .hello, .assignSeat, .snapshot, .quitGame, .requestWiFiAwarePairing, .wiFiAwarePairingEnded:
             break
         }
         state = s

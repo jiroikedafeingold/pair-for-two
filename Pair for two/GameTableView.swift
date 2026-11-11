@@ -150,7 +150,9 @@ struct GameTableView: View {
                     guard let role = vm.wiFiAwarePairing else { return }
                     Task { @MainActor in
                         var paired = false
-                        if #available(iOS 26, *) { paired = await WiFiAwarePairingSheet.present(role) }
+                        if #available(iOS 26, *) {
+                            paired = await WiFiAwarePairingSheet.present(role, peerEnded: { vm.peerEndedWiFiAwarePairing })
+                        }
                         vm.wiFiAwarePairingFinished(paired: paired)
                     }
                 }
