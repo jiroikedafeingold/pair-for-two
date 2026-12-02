@@ -1,3 +1,5 @@
-• Ao parear dois iPhones para conexões mais rápidas, a tela de pareamento agora fecha nos dois ao mesmo tempo. Quando dois iPhones que já tinham sido pareados eram pareados de novo, a tela podia ficar aberta em um deles sobre as cartas até você fechá-la.
+• Reconexão mais estável: quando um celular sai do app e volta, a partida continua sozinha em vez de ficar parada em Reconectando.
+• A jogada fica mais fácil de acompanhar: as cartas de uma contagem encerrada ficam em cinza, com um divisor entre cada contagem.
+• Avisos mais claros: cada celular mostra o que está esperando, e quem sai da partida agora avisa o outro celular.
 
 Obrigado por jogar! Dúvidas ou sugestões? apps@feingold5.com

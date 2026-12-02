@@ -1,3 +1,5 @@
-• Al emparejar dos iPhone para conectar más rápido, la pantalla de emparejamiento ahora se cierra en los dos a la vez. Si se volvían a emparejar dos iPhone que ya lo habían estado, la pantalla podía quedarse abierta en uno de ellos sobre las cartas hasta que la cerrabas tú.
+• Reconexión más estable: cuando un teléfono sale de la app y vuelve, la partida continúa sola en lugar de quedarse en Reconectando.
+• El juego se sigue mejor: las cartas de un conteo terminado aparecen en gris, con un separador entre cada conteo.
+• Indicaciones más claras: cada teléfono dice a qué está esperando, y si alguien abandona la partida, el otro teléfono lo sabe.
 
 ¡Gracias por jugar! ¿Preguntas o comentarios? apps@feingold5.com

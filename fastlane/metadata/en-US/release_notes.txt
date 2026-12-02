@@ -1,3 +1,5 @@
-• Pairing two phones for faster connections now closes on both phones together. When two phones that had been paired before were paired again, the pairing screen could stay open on one of them over the cards until you closed it yourself.
+• Steadier reconnecting: when one phone leaves the app and comes back, the game picks up again by itself instead of getting stuck on Reconnecting.
+• The play is easier to follow: cards from a finished count are grayed out, with a divider between each count.
+• Clearer prompts: each phone says what it's waiting for, and a player who quits now tells the other phone.
 
 Thanks for playing! Questions or feedback? apps@feingold5.com

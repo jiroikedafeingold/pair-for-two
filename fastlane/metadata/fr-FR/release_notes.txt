@@ -1,3 +1,5 @@
-• Lorsque vous jumelez deux iPhone pour des connexions plus rapides, l'écran de jumelage se ferme désormais sur les deux en même temps. Si deux iPhone déjà jumelés l'étaient à nouveau, l'écran pouvait rester ouvert sur l'un d'eux par-dessus les cartes jusqu'à ce que vous le fermiez vous-même.
+• Reconnexion plus fiable : quand un téléphone quitte l'app puis revient, la partie reprend toute seule au lieu de rester sur Reconnexion.
+• Le jeu se suit plus facilement : les cartes d'un comptage terminé sont grisées, avec un séparateur entre chaque comptage.
+• Des indications plus claires : chaque téléphone indique ce qu'il attend, et un joueur qui quitte la partie prévient désormais l'autre téléphone.
 
 Merci de jouer ! Des questions ou des remarques ? apps@feingold5.com

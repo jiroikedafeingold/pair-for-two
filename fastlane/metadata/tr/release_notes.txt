@@ -1,3 +1,5 @@
-• Daha hızlı bağlantı için iki iPhone'u eşlediğinde eşleme ekranı artık iki telefonda birlikte kapanıyor. Daha önce eşlenmiş iki telefon yeniden eşlendiğinde, eşleme ekranı birinde kartların üzerinde açık kalabiliyor ve elle kapatman gerekiyordu.
+• Daha sağlam yeniden bağlanma: Bir telefon uygulamadan çıkıp geri döndüğünde oyun, Yeniden bağlanılıyor ekranında takılmak yerine kendiliğinden devam ediyor.
+• Oyunu izlemek daha kolay: Biten sayımın kartları gri görünüyor ve her sayım arasında bir ayırıcı var.
+• Daha net yönlendirmeler: Her telefon neyi beklediğini söylüyor; oyundan çıkan oyuncu artık diğer telefona haber veriyor.
 
 Oynadığın için teşekkürler! Soru veya geri bildirim için: apps@feingold5.com

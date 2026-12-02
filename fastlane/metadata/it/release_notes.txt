@@ -1,3 +1,5 @@
-• Quando abbini due iPhone per connessioni più veloci, la schermata di abbinamento ora si chiude su entrambi insieme. Se due iPhone già abbinati venivano abbinati di nuovo, la schermata poteva restare aperta su uno dei due sopra le carte finché non la chiudevi tu.
+• Riconnessione più stabile: quando un telefono esce dall'app e poi torna, la partita riprende da sola invece di restare su Riconnessione.
+• La giocata si segue meglio: le carte di un conteggio concluso sono in grigio, con un separatore tra un conteggio e l'altro.
+• Indicazioni più chiare: ogni telefono dice cosa sta aspettando, e chi abbandona la partita ora lo fa sapere all'altro telefono.
 
 Grazie per aver giocato! Domande o suggerimenti? apps@feingold5.com

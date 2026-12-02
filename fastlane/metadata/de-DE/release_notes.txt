@@ -1,3 +1,5 @@
-• Das Koppeln zweier iPhones für schnellere Verbindungen schließt sich jetzt auf beiden Geräten gleichzeitig. Wurden zwei bereits gekoppelte iPhones erneut gekoppelt, konnte der Kopplungsbildschirm auf einem von ihnen über den Karten offen bleiben, bis du ihn selbst geschlossen hast.
+• Stabileres Wiederverbinden: Verlässt ein Handy die App und kehrt zurück, läuft das Spiel von selbst weiter, statt bei „Verbinde erneut“ hängen zu bleiben.
+• Das Spiel ist leichter zu verfolgen: Karten einer abgeschlossenen Zählung werden ausgegraut, mit einer Trennlinie zwischen den Zählungen.
+• Klarere Hinweise: Jedes Handy zeigt, worauf es wartet, und wer das Spiel verlässt, gibt dem anderen Handy jetzt Bescheid.
 
 Danke fürs Spielen! Fragen oder Feedback? apps@feingold5.com
