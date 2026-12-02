@@ -22,6 +22,9 @@ struct GameTableView: View {
 
     // Uncommitted slider amount on the local panel, so Continue can fold it in ("Add N & continue").
     @State private var uncommittedLocal = 0
+    /// The link has been down long enough that the likeliest reason is the other player has left the
+    /// app — see `connectionBannerText`.
+    @State private var reconnectSlow = false
     @State private var clearScoreSignal = 0
 
     // Transient "Go / 31 — take the score" alert, shown for a couple of seconds when the event fires.
@@ -175,7 +178,9 @@ struct GameTableView: View {
             // player, and keep this device's Settings in sync so closing it doesn't revert the change.
             .onChange(of: vm.snapshot.scoringMode) { _, newMode in
                 scoringModeRaw = newMode.rawValue
-                if initiatedScoringChange {
+                if vm.snapshotIsCatchUp {
+                    // Joining a game already set up: that's the host's mode, not a change anyone made.
+                } else if initiatedScoringChange {
                     initiatedScoringChange = false
                 } else {
                     showPegAlert(String(localized: "\(vm.snapshot.opponentName) switched scoring to \(newMode.title)",
@@ -370,6 +375,9 @@ struct GameTableView: View {
                        starterCutWidth: starterCutWidth, duoDiscard: duoDiscard)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        // Nothing can be sent while the link is down, so freeze the table rather than let taps — and
+        // points staged on the slider — vanish. The connection banner says why.
+        .allowsHitTesting(!linkDown)
         .background(felt)
         // Sit the reconnect/peg toasts just below the top band so they never cover the coach banner.
         .overlay(alignment: .top) { connectionBanner.padding(.top, topBandHeight + 12) }
@@ -432,6 +440,14 @@ struct GameTableView: View {
 
     /// Routes a phase change to the right feedback / replay trigger.
     private func handlePhaseChange(_ old: GamePhase, _ new: GamePhase) {
+        // The other player moved on to the count while you still had pegging points staged on the
+        // slider: add them now, as pegging points, rather than leaving them stranded in a panel the
+        // show disables (or folded into your hand's count by "Add & continue").
+        if old == .pegging, new != .pegging, new != .gameOver, uncommittedLocal > 0 {
+            GameFeedback.shared.play(.score)
+            vm.claim(uncommittedLocal, for: vm.snapshot.you)
+            clearScoreSignal += 1; uncommittedLocal = 0
+        }
         if new == .discardToCrib {
             GameFeedback.shared.play(.deal)
             // Fresh hand / rematch — re-arm the pre-win replay for the next game-over.
@@ -591,8 +607,13 @@ struct GameTableView: View {
 
     // MARK: Connection banner (non-blocking)
 
+    /// A networked game whose link has dropped (pass-and-play is always connected).
+    private var linkDown: Bool {
+        !vm.isLoopback && (vm.connection == .reconnecting || vm.connection == .disconnected)
+    }
+
     @ViewBuilder private var connectionBanner: some View {
-        if !vm.opponentLeft, vm.connection == .reconnecting || vm.connection == .disconnected {
+        if !vm.opponentLeft, linkDown {
             HStack(spacing: 8) {
                 ProgressView().tint(.white)
                 // Online recovery needs the other player to accept a Game Center invitation — GameKit
@@ -607,6 +628,12 @@ struct GameTableView: View {
             .padding(.horizontal, 22).padding(.vertical, 14)
             .background(Capsule().fill(Color.black.opacity(0.7)))
             .transition(.move(edge: .top).combined(with: .opacity))
+            .task {
+                reconnectSlow = false
+                try? await Task.sleep(for: .seconds(12))
+                guard !Task.isCancelled else { return }
+                withAnimation { reconnectSlow = true }
+            }
         }
     }
 
@@ -617,6 +644,12 @@ struct GameTableView: View {
             Text("Disconnected", comment: "Connection banner")
         } else if vm.isOnline {
             Text("Reconnecting… accept the Game Center invite to rejoin", comment: "Connection banner for an online game")
+        } else if reconnectSlow {
+            // A nearby link that hasn't come back in this long almost always means the other phone
+            // isn't running the game: it switched apps or locked. Nothing on this phone can fix that,
+            // so say what will.
+            Text("Waiting for \(vm.snapshot.opponentName) — Pair for Two needs to be open on both phones",
+                 comment: "Connection banner after a nearby link has been down a while; %@ is the other player's name")
         } else {
             Text("Reconnecting…", comment: "Connection banner")
         }
@@ -624,7 +657,8 @@ struct GameTableView: View {
 
     /// The go/31 "take the score" toast — bold and briefly shown so a player never misses their point.
     @ViewBuilder private var pegAlertBanner: some View {
-        if let text = pegAlert {
+        // Not while reconnecting: it sits where the connection banner does.
+        if let text = pegAlert, !linkDown {
             Text(verbatim: text)
                 .font(PlayText.font(.title3, phoneSize: 20, weight: .heavy, roomy: roomy))
                 .foregroundStyle(.black)
@@ -1093,7 +1127,17 @@ struct GameTableView: View {
         return min(w * 0.18, max(-w * 0.6, fit))
     }
 
-    private func discardButton(_ s: PlayerSnapshot, railWidth: CGFloat, singleLine: Bool = false) -> some View {
+    @ViewBuilder private func discardButton(_ s: PlayerSnapshot, railWidth: CGFloat, singleLine: Bool = false) -> some View {
+        if vm.youDiscarded {
+            let text = String(localized: "Waiting for \(s.opponentName) to discard…",
+                              comment: "You have sent your 2 crib cards; %@ is the other player's name")
+            if singleLine {
+                Text(verbatim: text).font(PlayText.font(.callout, phoneSize: 16, roomy: roomy))
+                    .foregroundStyle(.white.opacity(0.8)).lineLimit(1).minimumScaleFactor(0.6)
+            } else {
+                waitingLabel(text)
+            }
+        } else {
         RailButton(title: s.yourSeat == .dealer
                    ? String(localized: "Send 2 to your crib", comment: "Button: discard two cards into your own crib")
                    : String(localized: "Send 2 to \(vm.name(of: s.dealer))'s crib",
@@ -1105,6 +1149,7 @@ struct GameTableView: View {
                    singleLine: singleLine) {
             GameFeedback.shared.play(.discardConfirm)
             vm.confirmDiscard()
+        }
         }
     }
 
@@ -1221,8 +1266,8 @@ struct GameTableView: View {
                         vm.advance()
                     }
                 } else {
-                    waitingLabel(String(localized: "Waiting for \(vm.name(of: vm.snapshot.lastToPlay ?? vm.snapshot.you))…",
-                                    comment: "%@ is a player name"))
+                    waitingLabel(String(localized: "Waiting for \(vm.name(of: vm.snapshot.lastToPlay ?? vm.snapshot.you)) to start the count…",
+                                    comment: "The play is over; %@ is the player who moves on to the count"))
                 }
             } else if vm.canSayGo {
                 RailButton(title: String(localized: "Go", comment: "Button: you have no card to play. A cribbage call"),
@@ -1230,6 +1275,9 @@ struct GameTableView: View {
                     GameFeedback.shared.play(.advance)
                     vm.sayGo()
                 }
+            } else if !s.isYourTurn && s.whoseTurn != nil {
+                waitingLabel(String(localized: "Waiting for \(s.opponentName) to play…",
+                                    comment: "Pegging: it is the other player's turn; %@ is their name"))
             }
         }
     }
@@ -1361,7 +1409,7 @@ struct GameTableView: View {
         }
     }
 
-    // MARK: Opponent-left overlay (online games can't be rejoined)
+    // MARK: Opponent-left overlay (an online opponent who never came back, or a nearby one who quit)
 
     @ViewBuilder private var opponentLeftOverlay: some View {
         ZStack {
@@ -1376,8 +1424,8 @@ struct GameTableView: View {
                         Text("We kept trying to get them back, but they didn't rejoin. This game can't be picked up from here.",
                              comment: "Shown when an online opponent never came back")
                     } else {
-                        Text("The connection to your opponent was lost.",
-                             comment: "Shown when a nearby opponent's connection dropped")
+                        Text("\(vm.snapshot.opponentName) quit the game.",
+                             comment: "Shown when a nearby opponent quit the game; %@ is their name")
                     }
                 }
                     .font(.callout).foregroundStyle(.white.opacity(0.8))
@@ -1703,21 +1751,25 @@ private struct FeedbackHandlers: ViewModifier {
     let onOpponentOut: () -> Void
     let onAppear: () -> Void
 
+    private var live: Bool { !vm.snapshotIsCatchUp }
+
     func body(content: Content) -> some View {
         content
             .onAppear(perform: onAppear)
             // Preview the opponent's "+X" for 3s before their score updates on this device.
-            .onChange(of: vm.snapshot.claimTick) { _, _ in onClaimTick() }
+            // Every moment below is skipped on a catch-up snapshot (joining or rejoining a game under
+            // way): those changes are the game arriving, not anything that just happened.
+            .onChange(of: vm.snapshot.claimTick) { _, _ in if live { onClaimTick() } }
             // Tactile + audio feedback, driven by the state so BOTH devices feel each moment of play.
-            .onChange(of: vm.snapshot.playSequence.count) { old, new in if new > old { onCardPlay() } }
-            .onChange(of: vm.snapshot.cutForDeal.count) { old, new in if new > old { onCutTap() } }
+            .onChange(of: vm.snapshot.playSequence.count) { old, new in if live && new > old { onCardPlay() } }
+            .onChange(of: vm.snapshot.cutForDeal.count) { old, new in if live && new > old { onCutTap() } }
             // The whole dict, not the count: a tie is a non-empty → empty transition, and telling the
             // players about it needs the tied card, not just that something changed.
-            .onChange(of: vm.snapshot.cutForDeal) { old, new in onCutForDeal(old, new) }
-            .onChange(of: vm.snapshot.starterCutLifted) { old, new in if new && !old { onDeckLift() } }
+            .onChange(of: vm.snapshot.cutForDeal) { old, new in if live { onCutForDeal(old, new) } }
+            .onChange(of: vm.snapshot.starterCutLifted) { old, new in if live && new && !old { onDeckLift() } }
             .onChange(of: vm.snapshot.phase) { old, new in onPhase(old, new) }
-            .onChange(of: vm.pegEventTick) { old, new in if new > old { onPegEvent() } }
-            .onChange(of: vm.snapshot.opponentHandCount) { old, new in if new == 0 && old > 0 { onOpponentOut() } }
+            .onChange(of: vm.pegEventTick) { old, new in if live && new > old { onPegEvent() } }
+            .onChange(of: vm.snapshot.opponentHandCount) { old, new in if live && new == 0 && old > 0 { onOpponentOut() } }
     }
 }
 

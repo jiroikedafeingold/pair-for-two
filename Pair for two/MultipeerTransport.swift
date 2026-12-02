@@ -232,10 +232,19 @@ final class MultipeerSession: NSObject, NearbyTransport {
                 // delegate callback at all, so `handleDrop` (which is what normally rebuilds the
                 // session and stands discovery back up) never runs. Do that work here instead;
                 // otherwise the loop re-invites the same dead peer every 20 seconds, forever.
+                //
+                // Only the *browser* is replaced, though: it is what found the dead peer. The
+                // advertiser is how the other phone reaches us, and replacing it here — every eight
+                // seconds while a partner stays away — kept pulling it out from under the partner's
+                // invitation the moment they came back (see `refreshDiscovery`).
                 if self.inviteWentQuiet {
                     self.pendingInviteAt = nil
                     self.rebuildSession(force: true)
-                    if self.symmetricPairing { self.startBoth(force: true) } else { self.startRole() }
+                    if self.symmetricPairing {
+                        if self.advertiser == nil { self.startBoth(force: true) } else { self.replaceBrowser() }
+                    } else {
+                        self.startRole()
+                    }
                     continue
                 }
                 if let peer = self.discoveredPeers.last(where: { self.shouldInvite($0) }) {
@@ -328,6 +337,11 @@ final class MultipeerSession: NSObject, NearbyTransport {
             startBoth(force: true)
             return
         }
+        replaceBrowser()
+    }
+
+    /// A fresh browser, leaving the advertiser alone.
+    private func replaceBrowser() {
         lastDiscoveryRestartAt = Date()
         browser?.stopBrowsingForPeers()
         browser = makeBrowser()
@@ -615,7 +629,14 @@ final class MultipeerSession: NSObject, NearbyTransport {
     /// trying to rejoin the peer (advertise/browse again, guest auto-invites on rediscovery).
     private func handleDrop() {
         pendingInviteAt = nil
-        if didConnect {
+        if didConnect && recovering {
+            // One of the recovery's own invitations failed. `reconnect` is a no-op while recovering,
+            // so this used to do nothing at all — and the retry loop then re-invited, every couple of
+            // seconds, into the very session the failure had left unusable, and never got anywhere
+            // until both apps were restarted. Rebuild it (rate-limited) like a rejoin does, and let
+            // the loop carry on from a working session.
+            rebuildSession()
+        } else if didConnect {
             reconnect(force: false)   // genuine drop (connectedPeers already empty) — rebuild and re-pair
         } else if rendezvousActive {
             // A rejoin invite timed out before ever connecting — don't go terminal. Rebuild and keep
@@ -763,6 +784,16 @@ extension MultipeerSession: MCNearbyServiceAdvertiserDelegate {
                 self.phase = .connecting
                 self.continuation.yield(.reconnecting)
                 invitationHandler(true, self.session)
+                // Nothing else is watching this handshake: no retry loop is running, and a handshake
+                // that hangs gets no callback. If it hasn't landed in a fair time, recover properly
+                // rather than sit on "Reconnecting" with nobody trying.
+                let accepted = self.session
+                Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: .seconds(Self.inviteTimeout))
+                    guard let self, self.session === accepted, self.phase != .connected,
+                          self.session.connectedPeers.isEmpty else { return }
+                    self.reconnect(force: true)
+                }
             } else {
                 // Traffic is still flowing, so this is a third device and the seat is taken. Declining
                 // leaves the game alone, where accepting would hand a second peer to a session the

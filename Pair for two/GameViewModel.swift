@@ -26,14 +26,18 @@ enum WiFiAwarePairingRole: Sendable {
 final class GameViewModel {
 
     private(set) var snapshot: PlayerSnapshot
+    /// True while `snapshot` is the first real one after the placeholder — a join or a rejoin catching
+    /// up on a game already under way. Its ticks jump from 0, so the view skips the one-off toasts,
+    /// sounds and "+X" previews they'd otherwise replay (an old "Last card — take 1" mid-discard).
+    private(set) var snapshotIsCatchUp = false
     var selectedForDiscard: Set<Card> = []
     private(set) var connection: ConnectionState
     /// Flips to true when the game has been quit (locally or by the other player). The view observes
     /// this to return to the menu.
     private(set) var ended = false
 
-    /// Flips to true when an online (Game Center) opponent drops — a real-time match can't be rejoined,
-    /// so the view shows an "opponent left" state and returns to the menu.
+    /// Flips to true when an online (Game Center) opponent drops — a real-time match can't be rejoined —
+    /// or a nearby opponent quits. The view shows an "opponent left" state and returns to the menu.
     private(set) var opponentLeft = false
 
     private let transport: any GameTransport
@@ -468,7 +472,12 @@ final class GameViewModel {
     }
 
     private func receive(_ message: GameMessage) {
-        if case .quitGame = message { endGame(); return }   // the other player left — end for us too
+        if case .quitGame = message {
+            // The other player left — the game ends for us too. Nearby, say so: dropping straight back
+            // to the menu with no explanation looked like the app had lost the game.
+            if isOnline { endGame() } else { opponentQuit() }
+            return
+        }
         if isHost {
             switch message {
             case .hello(let name, let colorID, _):
@@ -492,6 +501,7 @@ final class GameViewModel {
             switch message {
             case .snapshot(let snap):
                 let previousPhase = snapshot.phase
+                snapshotIsCatchUp = previousPhase == .connecting && snap.phase != .connecting
                 snapshot = snap
                 fixedPlayer = snap.you
                 if snap.phase != .connecting { shareMatchToken(); considerWiFiAwarePairing() }
@@ -620,7 +630,9 @@ final class GameViewModel {
             lastViewer = renderPlayer
         }
         let previousPhase = snapshot.phase
-        snapshot = state.snapshot(for: renderPlayer)
+        let next = state.snapshot(for: renderPlayer)
+        snapshotIsCatchUp = previousPhase == .connecting && next.phase != .connecting
+        snapshot = next
         trackProgress(from: previousPhase, to: snapshot.phase)
         if isHost && !isLoopback {
             let guestSnapshot = state.snapshot(for: fixedPlayer.opponent)
@@ -705,6 +717,7 @@ final class GameViewModel {
     var opponentOutKeepPlaying: Bool {
         snapshot.phase == .pegging && snapshot.isYourTurn
             && snapshot.opponentHandCount == 0 && snapshot.yourHand.count > 1
+            && !canSayGo   // nothing of yours fits the count: that's a go, not "keep laying"
     }
 
     /// Every card has been played; the hand is over and it's time to count.
@@ -733,7 +746,13 @@ final class GameViewModel {
     }
 
     var canConfirmDiscard: Bool {
-        snapshot.phase == .discardToCrib && selectedForDiscard.count == 2
+        snapshot.phase == .discardToCrib && selectedForDiscard.count == 2 && !youDiscarded
+    }
+
+    /// Your two cards are in the crib and the other player hasn't sent theirs yet. (Pass-and-play
+    /// hands the device straight to the next player, so it never waits here.)
+    var youDiscarded: Bool {
+        snapshot.phase == .discardToCrib && !isLoopback && snapshot.yourHand.count == 4
     }
 
     /// True when this device is waiting to act and should show the cut / go / play controls.
@@ -874,6 +893,10 @@ final class GameViewModel {
         case .dealing:
             return String(localized: "Dealing…", comment: "Cards are being dealt")
         case .discardToCrib:
+            if youDiscarded {
+                return String(localized: "Waiting for \(s.opponentName) to discard…",
+                              comment: "You have sent your 2 crib cards; %@ is the other player's name")
+            }
             return s.yourSeat == .dealer
                 ? String(localized: "\(s.yourName), discard 2 to your crib",
                          comment: "Prompt to discard; %@ is your name and the crib is yours")
@@ -894,12 +917,22 @@ final class GameViewModel {
                          comment: "%@ is the non-dealer's name")
         case .pegging:
             if peggingComplete {
-                return String(localized: "All cards played — count the hands",
-                              comment: "The play is over and the show begins")
+                // Only the player who laid the last card moves on to the count (see `youStartCount`).
+                return youStartCount
+                    ? String(localized: "All cards played — count the hands",
+                             comment: "The play is over and the show begins")
+                    : String(localized: "All cards played — \(name(of: s.lastToPlay ?? s.you)) starts the count",
+                             comment: "The play is over; %@ is the other player, who moves on to the count")
             }
             if opponentOutKeepPlaying {
                 return String(localized: "\(s.opponentName) is out — keep laying your cards",
                               comment: "The other player has no cards left; %@ is their name")
+            }
+            if s.isYourTurn && s.yourHand.isEmpty {
+                // The other player has said go and you've just laid your last card: the go is yours,
+                // but the play only moves on when you call it.
+                return String(localized: "You're out of cards — tap Go",
+                              comment: "You laid your last card after the other player's go. 'Go' is the cribbage call")
             }
             if s.isYourTurn {
                 return canSayGo
@@ -980,6 +1013,7 @@ final class GameViewModel {
     func revealStarter() { submit(.intentRevealStarter) }
 
     func toggleDiscard(_ card: Card) {
+        guard !youDiscarded else { return }
         if selectedForDiscard.contains(card) {
             selectedForDiscard.remove(card)
         } else if selectedForDiscard.count < 2 {
@@ -1123,6 +1157,18 @@ final class GameViewModel {
         transport.stop()
         GamePersistence.clear()
         ended = true
+    }
+
+    /// A nearby opponent quit. The game is over as surely as in `endGame`, but the view stays up with
+    /// the "Opponent left" notice (`opponentLeft`) until this player taps Back to menu.
+    private func opponentQuit() {
+        guard !ended, !opponentLeft else { return }
+        heartbeatTask?.cancel()
+        watchdogTask?.cancel()
+        keepaliveTask?.cancel()
+        transport.stop()
+        GamePersistence.clear()
+        opponentLeft = true
     }
 
     /// Leaving the game screen *without* ending the game — the opponent-left notice, a rematch that

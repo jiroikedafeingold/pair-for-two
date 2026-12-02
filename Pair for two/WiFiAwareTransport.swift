@@ -76,6 +76,8 @@ final class WiFiAwareTransport: NearbyTransport {
     private var link: Link?
     /// Abandons a dial that hasn't become ready in time — see `found`.
     private var dialWatchdog: Task<Void, Never>?
+    /// Keeps a reconnecting guest dialing — see `startRedialRetry`.
+    private var redialTask: Task<Void, Never>?
     /// Dials that failed on this search. A paired host that keeps turning up but can't be reached
     /// (its record outliving it, say) must not keep this side busy forever: after a few, the search
     /// gives up and the other transports carry the connect screen.
@@ -119,6 +121,7 @@ final class WiFiAwareTransport: NearbyTransport {
     }
 
     func stop() {
+        redialTask?.cancel(); redialTask = nil
         pairingWatch?.cancel(); pairingWatch = nil
         roleTask?.cancel(); roleTask = nil
         dropLink()
@@ -142,6 +145,28 @@ final class WiFiAwareTransport: NearbyTransport {
         continuation.yield(.reconnecting)
         dropLink()
         startRole()
+        if !isHost { startRedialRetry() }
+    }
+
+    /// While reconnecting, a guest keeps looking for the host until a link is actually ready.
+    ///
+    /// One look was not enough. A redial that failed — the host still suspended, or its record
+    /// outliving it — lands in `handleDrop`, which rightly doesn't start a second recovery while one
+    /// is under way. But the browser only reports *changes*, and a host that is still listed has
+    /// nothing new to report, so nothing ever dialed again: the guest sat on "Reconnecting" until both
+    /// players restarted the app. (`LANTransport` learned the same lesson; this is its loop.)
+    ///
+    /// A fresh browser reports what it can see straight away, so restarting one is how to redial.
+    /// Only between dials: one in progress has `dialWatchdog` to time it out.
+    private func startRedialRetry() {
+        redialTask?.cancel()
+        redialTask = Task { @MainActor [weak self] in
+            while true {
+                try? await Task.sleep(for: .seconds(4))
+                guard let self, !Task.isCancelled, self.phase == .reconnecting else { return }
+                if self.link == nil { self.startRole() }
+            }
+        }
     }
 
     // MARK: - Paired devices
@@ -296,6 +321,7 @@ final class WiFiAwareTransport: NearbyTransport {
     private func markConnected() {
         phase = .connected
         didConnect = true
+        redialTask?.cancel(); redialTask = nil
         failedDials = 0
         dialWatchdog?.cancel(); dialWatchdog = nil
         // The guest has what it was looking for; the host keeps publishing for a re-dial.
@@ -353,6 +379,10 @@ final class WiFiAwareTransport: NearbyTransport {
     }
 
     private func buffer(_ message: GameMessage) {
+        // Only the newest snapshot matters. The host heartbeats one every two seconds into the gap,
+        // and the flush is asynchronous here, so a backlog could still be arriving after the fresh
+        // snapshot the reconnect sends — putting the guest back in the past until the next beat.
+        if case .snapshot = message { outbox.removeAll { if case .snapshot = $0 { true } else { false } } }
         outbox.append(message)
         if outbox.count > 200 { outbox.removeFirst(outbox.count - 200) }   // safety cap
     }

@@ -53,31 +53,56 @@ struct PlayPileView: View {
                     .overlay(Text("Play area").font(PlayText.sized(13, roomy: roomy))
                         .foregroundStyle(.white.opacity(0.4)))
             } else {
-                // Cards from finished laps (count reset via a go or 31) stay full-strength on the table;
-                // a vertical divider separates them from the current lap so it's clear what's still in
-                // play, without greying anything out.
-                let firstActive = snapshot.playSequence.count - snapshot.lapCardCount
+                // One group per count, with a divider between each. Cards from a count that has been
+                // reset (a go or 31) are grayed out; the current count stays full-strength. Once the
+                // play is over the last count stays bright, but its dividers remain.
+                let laps = self.laps
+                let lastIsLive = snapshot.lapCardCount > 0
+                    || snapshot.phase != .pegging || snapshot.whoseTurn == nil
                 HStack(spacing: 8) {
-                    if firstActive > 0 && snapshot.lapCardCount > 0 {
-                        laneRow(Array(snapshot.playSequence.prefix(firstActive)))
-                        lapDivider
-                        laneRow(Array(snapshot.playSequence.suffix(snapshot.lapCardCount)))
-                    } else {
-                        laneRow(snapshot.playSequence)
+                    ForEach(laps.indices, id: \.self) { i in
+                        if i > 0 { lapDivider }
+                        laneRow(laps[i], isOld: !(i == laps.count - 1 && lastIsLive))
                     }
+                    // The count has just reset and nobody has led yet: the divider still marks where
+                    // the new count starts.
+                    if !lastIsLive { lapDivider }
                 }
             }
         }
     }
 
+    /// The hand's played cards split into laps (one per count). The current lap is the trailing
+    /// `lapCardCount` cards; earlier boundaries are recovered from the cards themselves — a lap ends
+    /// at 31, or before a card that wouldn't have fit (the count only resets on a go once neither
+    /// player can lay, so whoever leads next always holds only cards that overflow the old count).
+    private var laps: [[PlayedCard]] {
+        let sequence = snapshot.playSequence
+        let finishedCount = max(0, sequence.count - snapshot.lapCardCount)
+        var laps: [[PlayedCard]] = []
+        var current: [PlayedCard] = []
+        var count = 0
+        for pc in sequence.prefix(finishedCount) {
+            let value = pc.card.countingValue
+            if count + value > 31 { laps.append(current); current = []; count = 0 }
+            current.append(pc)
+            count += value
+            if count == 31 { laps.append(current); current = []; count = 0 }
+        }
+        if !current.isEmpty { laps.append(current) }
+        if snapshot.lapCardCount > 0 { laps.append(Array(sequence.suffix(snapshot.lapCardCount))) }
+        return laps.filter { !$0.isEmpty }
+    }
+
     /// A run of played cards as simplified rank+suit tiles (readable at this small size), lightly
-    /// overlapped so each rank stays visible, each with a color bar showing who played it.
-    private func laneRow(_ cards: [PlayedCard]) -> some View {
+    /// overlapped so each rank stays visible, each with a color bar showing who played it. A lap whose
+    /// count has been reset is grayed out — still readable, but clearly out of play.
+    private func laneRow(_ cards: [PlayedCard], isOld: Bool) -> some View {
         HStack(spacing: -cardWidth * 0.28) {
             ForEach(cards) { pc in
                 RankSuitTile(card: pc.card,
                              width: cardWidth,
-                             isHighlighted: pc == snapshot.playSequence.last)
+                             isHighlighted: !isOld && pc == snapshot.playSequence.last)
                     .overlay(alignment: .bottom) {
                         RoundedRectangle(cornerRadius: 2, style: .continuous)
                             .fill(vm.theme(for: pc.player).primary)
@@ -87,6 +112,9 @@ struct PlayPileView: View {
                     }
             }
         }
+        // Dimmed rather than faded, so the overlapped tiles don't show through each other.
+        .saturation(isOld ? 0 : 1)
+        .brightness(isOld ? -0.32 : 0)
     }
 
     /// The line delineating finished laps from the current one.
