@@ -1,6 +1,3 @@
-• Neu: gemacht für das iPhone Duo. Pair for Two läuft auf dem Außendisplay und auf dem aufgeklappten Innendisplay, quer oder hochkant, mit dem Tisch rund um den Falz angeordnet.
-• Größere Karten: Das Ziehen um den Geber und das Abheben sind auf dem iPhone deutlich größer, und auf dem iPhone Duo füllen die sechs Karten, aus denen du für den Crib wählst, den Bildschirm.
-• Ein helleres Punktebrett: Spielernamen und +1-Tasten in kräftiger Farbe, und auf dem iPhone Duo nutzt das Brett die volle Breite.
-• Ein Spiel zu beenden führt immer zurück zum Menü, auch wenn die Verbindung hängt.
+• Das Koppeln zweier iPhones für schnellere Verbindungen schließt sich jetzt auf beiden Geräten gleichzeitig. Wurden zwei bereits gekoppelte iPhones erneut gekoppelt, konnte der Kopplungsbildschirm auf einem von ihnen über den Karten offen bleiben, bis du ihn selbst geschlossen hast.
 
 Danke fürs Spielen! Fragen oder Feedback? apps@feingold5.com

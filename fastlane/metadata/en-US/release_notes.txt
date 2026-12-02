@@ -1,6 +1,3 @@
-• New: made for iPhone Duo. Pair for Two plays on both the cover screen and the open inner screen, in landscape or held upright, with the table laid out around the fold.
-• Bigger cards: the cut for the deal and cutting the deck are much larger on iPhone, and on iPhone Duo the six cards you choose your crib from fill the screen.
-• A brighter Scoreboard: player names and +1 buttons in vivid color, and on iPhone Duo the board spans the full width.
-• Quitting a game always returns you to the menu, even if the connection has stalled.
+• Pairing two phones for faster connections now closes on both phones together. When two phones that had been paired before were paired again, the pairing screen could stay open on one of them over the cards until you closed it yourself.
 
 Thanks for playing! Questions or feedback? apps@feingold5.com

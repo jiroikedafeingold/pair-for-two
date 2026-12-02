@@ -1,6 +1,3 @@
-• Nouveau : conçu pour l'iPhone Duo. Pair for Two fonctionne sur l'écran extérieur et sur l'écran intérieur déplié, à l'horizontale ou à la verticale, avec la table disposée autour du pli.
-• Des cartes plus grandes : la coupe pour la donne et la coupe du paquet sont bien plus grandes sur iPhone, et sur l'iPhone Duo les six cartes parmi lesquelles vous choisissez celles du crib remplissent l'écran.
-• Un tableau de score plus lumineux : noms des joueurs et boutons +1 aux couleurs vives, et sur l'iPhone Duo le tableau occupe toute la largeur.
-• Quitter une partie vous ramène toujours au menu, même si la connexion est bloquée.
+• Lorsque vous jumelez deux iPhone pour des connexions plus rapides, l'écran de jumelage se ferme désormais sur les deux en même temps. Si deux iPhone déjà jumelés l'étaient à nouveau, l'écran pouvait rester ouvert sur l'un d'eux par-dessus les cartes jusqu'à ce que vous le fermiez vous-même.
 
 Merci de jouer ! Des questions ou des remarques ? apps@feingold5.com
